@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server'
 
 import { PinServiceError, createPin } from '@/lib/pin-service'
+import { corsJson, handleOptions } from '@/lib/cors'
 
 function extractBearerToken(request) {
   const value = request.headers.get('authorization')
   if (!value?.startsWith('Bearer ')) return null
   return value.slice('Bearer '.length)
+}
+
+export function OPTIONS(request) {
+  return handleOptions(request)
 }
 
 export async function POST(request) {
@@ -18,7 +23,8 @@ export async function POST(request) {
 
     const incomingToken = extractBearerToken(request)
     if (!incomingToken || incomingToken !== expectedToken) {
-      return NextResponse.json(
+      return corsJson(
+        request,
         { ok: false, reason: 'Unauthorized' },
         { status: 401 }
       )
@@ -27,7 +33,7 @@ export async function POST(request) {
     const body = await request.json()
     const record = await createPin(body)
 
-    return NextResponse.json({
+    return corsJson(request, {
       ok: true,
       pin: record.pin,
       expiresAt: record.expiresAt,
@@ -35,14 +41,16 @@ export async function POST(request) {
     })
   } catch (error) {
     if (error instanceof PinServiceError) {
-      return NextResponse.json(
+      return corsJson(
+        request,
         { ok: false, reason: error.message },
         { status: error.status }
       )
     }
 
     console.error('PIN creation error:', error)
-    return NextResponse.json(
+    return corsJson(
+      request,
       { ok: false, reason: 'Internal server error' },
       { status: 500 }
     )
